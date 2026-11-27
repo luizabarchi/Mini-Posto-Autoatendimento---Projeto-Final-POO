@@ -1,13 +1,15 @@
 import tkinter as tk
-from src.gui.utils import centralizar
 from tkinter import messagebox
+from src.dominio.excecoes import SmartGasError # exceção específica do domínio
 from src.dominio.transacao import Transacao
+from src.gui.utils import centralizar # centraliza janela
+
 
 class TelaAbastecimento(tk.Toplevel):
     def __init__(self, master, cliente, bomba, combustiveis: dict, ao_finalizar_abastecimento):
         super().__init__(master)
         self.title("SmartGas - Abastecimento")
-        centralizar(self, 600, 600)
+        centralizar(self, 600, 550) # centraliza tela
         self.janela_principal = master
         self.cliente = cliente
         self.bomba = bomba
@@ -84,18 +86,18 @@ class TelaAbastecimento(tk.Toplevel):
             self.valor_estimado.config(text="R$ 0.00")
 
     def _ao_clicar_confirmar(self):
+        texto_litros = self.campo_litros.get().strip().replace(",",".")
         try:
-            texto_litros = self.campo_litros.get().strip().replace(",",".")
-            try:
-                litros = float(texto_litros)
-            except ValueError:
-                self.campo_litros.delete(0, tk.END)
-                self.campo_litros.focus()
-                raise ValueError("Digite uma quantidade de litros válida.")
+            litros = float(texto_litros)
+        except ValueError:
+            self.campo_litros.delete(0, tk.END)
+            self.campo_litros.focus()
+            messagebox.showerror("Dados inválidos", "Digite uma quantidade de litros válida.", parent=self)
+            return
 
+        try:
             numero_combustivel = self.mapa_opcao[self.combustivel_selecionado.get()]
-
-            self.bomba.validar_abastecimento(numero_combustivel, litros)
+            self.bomba.validar_abastecimento(numero_combustivel, litros) # valida no domínio
 
             combustivel = self.combustiveis[numero_combustivel]
             transacao = Transacao(self.cliente.cpf, combustivel, litros)
@@ -103,5 +105,5 @@ class TelaAbastecimento(tk.Toplevel):
             self.destroy()
             self.ao_finalizar_abastecimento(transacao, numero_combustivel, litros)
 
-        except ValueError as erro:
+        except SmartGasError as erro: # captura específica do domínio
             messagebox.showerror("Dados inválidos", str(erro).strip(), parent=self)
