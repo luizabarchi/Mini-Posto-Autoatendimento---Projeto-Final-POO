@@ -1,8 +1,14 @@
-from datetime import datetime
 from getpass import getpass
 from src.dominio.cliente import Cliente
+from src.dominio.excecoes import ( # exceções personalizadas
+    DadosClienteInvalidosError,
+    PagamentoInvalidoError,
+    SenhaIncorretaError,
+    SmartGasError,
+)
+from src.dominio.pagamento import PagamentoFactory # padrão Factory
 from src.dominio.transacao import Transacao
-from src.dominio.pagamento import PagamentoPIX, PagamentoDebito, PagamentoCredito
+
 
 class MenuExibicao():
 
@@ -13,6 +19,15 @@ class MenuExibicao():
         self.__clientes = clientes #dicionário com os cpf's dos clientes
         self.__combustiveis = combustiveis 
         self.__transacoes = []
+        self.__bomba.adicionar_observador(self.__alerta_reserva) # padrão Observer
+
+    def __alerta_reserva(self, nome_combustivel, nivel_atual): # callback Observer
+        print(f"\n[ALERTA DE RESERVA] {nome_combustivel} com nível baixo: {nivel_atual:.2f} L!\n")
+
+    @classmethod
+    def validar_senha(cls, senha_digitada): # valida senha no domínio
+        if senha_digitada != cls.SENHA:
+            raise SenhaIncorretaError("Senha incorreta!")
 
     def __opcoes_iniciais(self):
         print("Bem vindo ao SmartGas AutoPosto\n")
@@ -62,7 +77,11 @@ class MenuExibicao():
         
 
     def __abastecimento(self):
-        cpf = input("Digite seu CPF(apenas números): ")
+        try:
+            cpf = Cliente.validar_cpf(input("Digite seu CPF(apenas números): ")) # valida CPF
+        except DadosClienteInvalidosError as erro:
+            print(f"{erro}\n")
+            return
 
         if cpf in self.__clientes:
             print(f"Olá {self.__clientes[cpf].nome}!\n")
@@ -80,7 +99,7 @@ class MenuExibicao():
 
         try: #Verifica a quantidade de litros digitada
             self.__bomba.validar_abastecimento(opcao, litros)
-        except ValueError as erro:
+        except SmartGasError as erro: # captura específica
             print(erro)
             return 
 
@@ -99,51 +118,41 @@ class MenuExibicao():
         print()
 
     def __cadastrar_cliente(self, cpf):
-            print("CPF não cadastrado. Por favor, insira os dados abaixo: ")
-            nome = input("Nome completo: ").strip()
-            if not nome:
-                print("O nome é obrigatório\n")
-                return False
+        print("CPF não cadastrado. Por favor, insira os dados abaixo: ")
+        nome = input("Nome completo: ")
+        nascimento = input("Data de Nascimento (dd/mm/aaaa): ")
 
-            try:
-                nascimento = datetime.strptime(input("Data de Nascimento (dd/mm/aaaa): "), "%d/%m/%Y")
-
-            except ValueError:
-                print("Data Inválida\n")
-                return False
-
-            self.__clientes[cpf] = Cliente(nome, nascimento, cpf)
+        try:
+            self.__clientes[cpf] = Cliente(nome, nascimento, cpf) # valida no domínio
             print("Cadastro realizado!\n")
             return True
+        except DadosClienteInvalidosError as erro:
+            print(f"{erro}\n")
+            return False
 
     def __escolher_pagamento(self, valor):
         print("1 - Pix")
         print("2 - Cartão de Débito")
         print("3 - Cartão de Crédito")
 
+        forma_pagamento = input("Escolha a forma de pagamento: ").strip()
         try:
-            forma_pagamento = int(input("Escolha a forma de pagamento: "))
-            if forma_pagamento == 1:
-                return PagamentoPIX(valor)
-            elif forma_pagamento == 2:
-                return PagamentoDebito(valor)
-            elif forma_pagamento == 3:
+            if forma_pagamento == "3":
                 numero = input("Digite o número do cartão: \n").strip()
                 parcelas = int(input("Digite o número de parcelas: \n"))
-                if not numero.isdigit() or parcelas < 1:
-                    raise ValueError
-                return PagamentoCredito(valor, numero, parcelas)
-
-        except ValueError:
-            print("Forma de pagamento inválida\n")
+                return PagamentoFactory.criar(forma_pagamento, valor, numero, parcelas) # via Factory
+            return PagamentoFactory.criar(forma_pagamento, valor) # via Factory
+        except (ValueError, PagamentoInvalidoError) as erro: # captura específica
+            print(f"Forma de pagamento inválida: {erro}\n")
             return None
 
 
     def __manutencao(self):
-        if getpass("Digite a senha da manutenção: \n") == self.SENHA:
+        try:
+            self.validar_senha(getpass("Digite a senha da manutenção: \n")) # valida no domínio
             self.__menu_manutencao()
-            return
-        print("Senha incorreta!\n")
+        except SenhaIncorretaError as erro:
+            print(f"{erro}\n")
 
 
 
@@ -155,7 +164,6 @@ class MenuExibicao():
             print("3 - Repor reservatório")
             print("4 - Histórico de Transações")
             print("0 - Voltar")
-
 
             try:
                 opcao = int(input("Escolha uma opção: \n"))
@@ -181,6 +189,7 @@ class MenuExibicao():
         for numero, combustivel in self.__combustiveis.items():
             print(f"{combustivel.nome}: {self.__bomba.nivel(numero): .2f} L\n")
 
+
     def __alterar_preco(self):
         opcao = self.__escolher_combustivel()
         if opcao is None:
@@ -193,7 +202,7 @@ class MenuExibicao():
         try:
             self.__combustiveis[opcao].preco_litro = novo_preco
             print("Preço atualizado!\n")
-        except ValueError as erro:
+        except SmartGasError as erro: # captura específica
             print(erro)
  
     def __repor_reservatorio(self):
@@ -208,7 +217,7 @@ class MenuExibicao():
         try:
             self.__bomba.repor(opcao, litros)
             print("Reservatório reabastecido!\n")
-        except ValueError as erro:
+        except SmartGasError as erro: # captura específica
             print(erro)
  
     def __ver_historico(self):
