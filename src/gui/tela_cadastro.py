@@ -1,9 +1,8 @@
 import tkinter as tk
-from src.gui.utils import centralizar
 from tkinter import messagebox
-from datetime import datetime
 from src.dominio.cliente import Cliente
-
+from src.dominio.excecoes import DadosClienteInvalidosError # exceção específica
+from src.gui.utils import (centralizar, configurar_filtro_data, configurar_filtro_digitos, configurar_filtro_letras,)
 
 class TelaCadastro(tk.Toplevel):
     # busca cpf ou cadastra um novo
@@ -11,7 +10,7 @@ class TelaCadastro(tk.Toplevel):
     def __init__(self, master, clientes: dict, ao_finalizar_cadastro):
         super().__init__(master)
         self.title("SmartGas - Cadastro")
-        centralizar(self, 600, 400)
+        centralizar(self, 600, 550)
         self.clientes = clientes
         self.ao_finalizar_cadastro = ao_finalizar_cadastro
         self.janela_principal = master
@@ -28,6 +27,7 @@ class TelaCadastro(tk.Toplevel):
         rotulo_cpf.grid(row=0, column=0, padx=5, pady=5, sticky="w")
         self.campo_cpf = tk.Entry(painel, width=20)
         self.campo_cpf.grid(row=0, column=1, padx=5, pady=5)
+        configurar_filtro_digitos(self, self.campo_cpf, max_caracteres=11) # só números
         self.campo_cpf.focus()
 
         self.botao_buscar = tk.Button(painel, text="Buscar", command=self._ao_clicar_buscar)
@@ -37,11 +37,13 @@ class TelaCadastro(tk.Toplevel):
         rotulo_nome.grid(row=1, column=0, padx=5, pady=5, sticky="w")
         self.campo_nome = tk.Entry(painel, width=20, state="disabled")
         self.campo_nome.grid(row=1, column=1, padx=5, pady=5)
+        configurar_filtro_letras(self, self.campo_nome) # bloqueia números
 
         rotulo_nascimento = tk.Label(painel, text="Nascimento:")
         rotulo_nascimento.grid(row=2, column=0, padx=5, pady=5, sticky="w")
         self.campo_nascimento = tk.Entry(painel, width=20, state="disabled")
         self.campo_nascimento.grid(row=2, column=1, padx=5, pady=5)
+        configurar_filtro_data(self, self.campo_nascimento) # só data
 
         painel.pack(expand=True)
 
@@ -73,11 +75,7 @@ class TelaCadastro(tk.Toplevel):
 
     def _ao_clicar_buscar(self):
         try:
-            cpf = self.campo_cpf.get().strip()
-            if not cpf or not cpf.isdigit():
-                self.campo_cpf.delete(0, tk.END)
-                self.campo_cpf.focus()
-                raise ValueError("Digite um CPF válido.")
+            cpf = Cliente.validar_cpf(self.campo_cpf.get()) # validação no domínio
 
             if cpf in self.clientes:
                 cliente = self.clientes[cpf]
@@ -85,44 +83,24 @@ class TelaCadastro(tk.Toplevel):
                 self.destroy()
                 self.ao_finalizar_cadastro(cliente)
             else:
-                messagebox.showinfo(
-                    "Novo cadastro", "CPF não encontrado. Preencha Nome e Nascimento.", parent=self
-                )
+                messagebox.showinfo("Novo cadastro", "CPF não encontrado. Preencha Nome e Nascimento.", parent=self)
                 self.campo_nome.config(state="normal")
                 self.campo_nascimento.config(state="normal")
                 self.botao_cadastrar.config(state="normal")
                 self.campo_nome.focus()
 
-        except ValueError as erro:
+        except DadosClienteInvalidosError as erro: # captura específica
+            self.campo_cpf.focus()
             messagebox.showerror("Dados inválidos", str(erro), parent=self)
 
     def _ao_clicar_cadastrar(self):
         try:
-            cpf = self.campo_cpf.get().strip()
-            nome = self.campo_nome.get().strip()
-            nascimento_texto = self.campo_nascimento.get().strip()
-
-            if not cpf or not cpf.isdigit():
-                self.campo_cpf.delete(0, tk.END)
-                self.campo_cpf.focus()
-                raise ValueError("Digite um CPF válido.")
-            if not nome:
-                self.campo_nome.focus()
-                raise ValueError("O nome é obrigatório.")
-
-            try:
-                nascimento = datetime.strptime(nascimento_texto, "%d/%m/%Y")
-            except ValueError:
-                self.campo_nascimento.delete(0, tk.END)
-                self.campo_nascimento.focus()
-                raise ValueError("Data inválida. Use o formato dd/mm/aaaa.")
-
-            cliente = Cliente(nome, nascimento, cpf)
-            self.clientes[cpf] = cliente
+            cliente = Cliente(self.campo_nome.get(), self.campo_nascimento.get(), self.campo_cpf.get()) # domínio valida nome, data e cpf
+            self.clientes[cliente.cpf] = cliente
 
             messagebox.showinfo("Sucesso", f"Cliente {cliente.nome} cadastrado!", parent=self)
             self.destroy()
             self.ao_finalizar_cadastro(cliente)
 
-        except ValueError as erro:
+        except DadosClienteInvalidosError as erro: # captura específica
             messagebox.showerror("Dados inválidos", str(erro), parent=self)
