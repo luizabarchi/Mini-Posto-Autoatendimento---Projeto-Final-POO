@@ -1,16 +1,16 @@
 import tkinter as tk
-from src.gui.utils import centralizar
 from tkinter import messagebox
-from src.dominio.pagamento import PagamentoCredito, PagamentoDebito, PagamentoPIX
+from src.dominio.excecoes import PagamentoInvalidoError # exceção específica
+from src.dominio.pagamento import PagamentoFactory # padrão Factory
 from src.dominio.transacao import Transacao
+from src.gui.utils import centralizar, configurar_filtro_digitos
 
 
 class TelaPagamento(tk.Toplevel):
     def __init__(self, master: tk.Tk, transacao: Transacao, ao_concluir_pagamento=None):
         super().__init__(master)
         self.title("SmartGas - Pagamento")
-        centralizar(self, 600, 600)
-        self.janela_principal = master
+        centralizar(self, 550, 620) # centraliza tela        self.janela_principal = master
         self.transacao = transacao
         self.ao_concluir_pagamento = ao_concluir_pagamento
         self.pago = False
@@ -74,9 +74,11 @@ class TelaPagamento(tk.Toplevel):
 
         self.rotulo_cartao = tk.Label(painel, text="Número do Cartão:")
         self.campo_cartao = tk.Entry(painel, width=20)
+        configurar_filtro_digitos(self, self.campo_cartao, max_caracteres=19) # só números
 
-        self.rotulo_parcelas = tk.Label(painel, text="Parcelas:")
+        self.rotulo_parcelas = tk.Label(painel, text="Parcelas (1 a 12):")
         self.campo_parcelas = tk.Entry(painel, width=20)
+        configurar_filtro_digitos(self, self.campo_parcelas, max_caracteres=2) # só números
         self.campo_parcelas.insert(0, "1")
 
         rotulo_nota = tk.Label(painel, text="Nota fiscal:")
@@ -121,21 +123,15 @@ class TelaPagamento(tk.Toplevel):
             messagebox.showwarning("Atenção!", "Escolha um método de pagamento antes de pagar", parent=self)
             return
 
-        if escolha == "Pix":
-            pagamento = PagamentoPIX(valor)
-        elif escolha == "Cartão de Débito":
-            pagamento = PagamentoDebito(valor)
-        elif escolha == "Cartão de Crédito":
-            numero_cartao = self.campo_cartao.get().strip()
-            try:
-                parcelas = int(self.campo_parcelas.get())
-                if not numero_cartao.isdigit() or parcelas < 1:
-                    raise ValueError
-            except ValueError:
-                messagebox.showerror("Erro", "Dados do cartão inválidos!", parent=self)
-                return
-
-            pagamento = PagamentoCredito(valor, numero_cartao, parcelas)
+        try:
+            parcelas_texto = self.campo_parcelas.get().strip()
+            parcelas = int(parcelas_texto) if parcelas_texto else 0
+            pagamento = PagamentoFactory.criar( # cria via Factory
+                escolha, valor, self.campo_cartao.get(), parcelas
+            )
+        except PagamentoInvalidoError as erro: # captura específica
+            messagebox.showerror("Erro", str(erro), parent=self)
+            return
 
         if self.transacao.registrar_pagamento(pagamento):
             self.pago = True
