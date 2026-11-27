@@ -1,12 +1,8 @@
 import tkinter as tk
-from src.gui.utils import centralizar
 from tkinter import ttk, messagebox
+from src.dominio.excecoes import SenhaIncorretaError, SmartGasError # exceções específicas
 from src.dominio.menu import MenuExibicao
-
-#janela = tk.Tk()
-#janela.title("SmartGas")
-#janela.geometry("400x300")
-#janela.mainloop()
+from src.gui.utils import centralizar # centraliza janela
 
 class tela_manutencao(tk.Toplevel):
     def __init__(self, menu_principal, bomba, combustiveis, transacoes): #atributos
@@ -16,7 +12,7 @@ class tela_manutencao(tk.Toplevel):
         self.combustiveis = combustiveis
         self.transacoes = transacoes
         self.title("SmartGas Autoposto")
-        centralizar(self, 600, 600)
+        centralizar(self, 600, 550) # centraliza tela
         self.protocol("WM_DELETE_WINDOW", self._voltar) #o x da janela também volta para o menu
         titulo_manutencao = tk.Label(self, text = "SmartGas - Manutenção", font = ("Arial", 18))
         titulo_manutencao.pack(side = "top") 
@@ -46,13 +42,14 @@ class tela_manutencao(tk.Toplevel):
 
     def verificar_senha(self):
         senha_digitada = self.entrada_senha.get() #digitada
-        self.entrada_senha.delete(0, tk.END) #limpa o pady 
+        self.entrada_senha.delete(0, tk.END) #limpa o campo
 
-        if senha_digitada == MenuExibicao.SENHA:
-            self.frame_senha.pack_forget() #esconde a tela atuaç
+        try:
+            MenuExibicao.validar_senha(senha_digitada) # valida no domínio
+            self.frame_senha.pack_forget() #esconde a tela atual
             self.frame_botoes.pack(expand = True) #mostra a tela de opções
-        else:
-            messagebox.showerror("Acesso Negado", "Senha Incorreta!", parent = self)
+        except SenhaIncorretaError as erro: # captura específica
+            messagebox.showerror("Acesso Negado", str(erro), parent = self)
             self.entrada_senha.focus_set() 
 
     def __tela_opcoes(self):
@@ -71,7 +68,7 @@ class tela_manutencao(tk.Toplevel):
     def __abrir_janela(self, titulo):
         janela = tk.Toplevel(self)  #janela secundária
         janela.title(titulo)
-        centralizar(janela, 600, 600)
+        centralizar(janela, 600, 600) # centraliza subtela
         janela.transient(self) #fica na frente da tela anterior
         titulo_manutencao = tk.Label(janela, text = titulo, font = ("Arial", 18))
         titulo_manutencao.pack(side = "top")
@@ -121,7 +118,7 @@ class tela_manutencao(tk.Toplevel):
                 self.combustiveis[numero].preco_litro = novo_preco
                 messagebox.showinfo("Sucesso", "Preço atualizado!", parent = janela)
                 entrada.delete(0, tk.END)
-            except ValueError as erro:
+            except SmartGasError as erro: # captura específica
                 messagebox.showerror("Erro", str(erro), parent=janela)
 
         tk.Button(janela, text = "Confirmar", width = 15, command = confirmar).pack(pady=10)
@@ -143,7 +140,7 @@ class tela_manutencao(tk.Toplevel):
                 self.bomba.repor(numero, litros)
                 messagebox.showinfo("Sucesso!", "Reservatório reabastecido!", parent=janela)
                 entrada.delete(0, tk.END)
-            except ValueError as erro:
+            except SmartGasError as erro: # captura específica
                 messagebox.showerror("Erro", str(erro), parent=janela)
 
         tk.Button(janela, text = "Confirmar", width = 15, command = confirmar).pack(pady=10)
