@@ -1,11 +1,16 @@
 import tkinter as tk
-from src.gui.utils import centralizar
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from tkinter import messagebox
 from src.dominio.bomba import BombaCombustivel
 from src.dominio.combustivel import Diesel, Gasolina, Etanol
 from src.gui.tela_cadastro import TelaCadastro
 from src.gui.tela_abastecimento import TelaAbastecimento
 from src.gui.pagamento import TelaPagamento  
 from src.gui.tela_manutencao import tela_manutencao
+from src.gui.logo import adicionar_logo
+from src.gui.utils import centralizar # centraliza janela
 
 
 class TelaMenuPrincipal(tk.Tk):
@@ -16,11 +21,22 @@ class TelaMenuPrincipal(tk.Tk):
         self.clientes = clientes
         self.combustiveis = combustiveis
         self.transacoes = transacoes
+
+        self.option_add("*Button.background", "#068BF0")
+        self.option_add("*Button.foreground", "#0B3C5D")
+        self.option_add("*Button.activeBackground", "#AED6F1")
+        self.option_add("*Button.activeForeground", "#0B3C5D")
+        self.option_add("*Button.font", ("Arial", 11, "bold"))
+
         self.title("SmartGas - AutoPosto")
-        centralizar(self, 600, 450)
+        centralizar(self, 600, 550) # centraliza tela
+
+        # registra observador para alerta de reserva (1.000 L)
+        self.bomba.adicionar_observador(self._alerta_reserva)
 
         titulo = tk.Label(self, text="SmartGas - AutoPosto", font=("Arial", 14, "bold"))
         titulo.pack(side="top", pady=15)
+        adicionar_logo(self)
 
         painel = tk.Frame(self)
 
@@ -44,6 +60,13 @@ class TelaMenuPrincipal(tk.Tk):
 
         self.botao_sair = tk.Button(self, text="3 - Sair", width=15, command=self.destroy)
         self.botao_sair.pack(side="bottom", pady=15)
+
+    def _alerta_reserva(self, nome_combustivel, nivel_atual): # callback Observer
+        messagebox.showwarning(
+            "Alerta de Reserva",
+            f"O reservatório de {nome_combustivel} atingiu o nível de reserva ({nivel_atual:.2f} L)!",
+            parent=self,
+        )
 
     def _ao_clicar_opcao_1(self):
         self.withdraw()
