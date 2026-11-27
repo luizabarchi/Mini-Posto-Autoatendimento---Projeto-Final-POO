@@ -1,11 +1,6 @@
 from getpass import getpass
 from src.dominio.cliente import Cliente
-from src.dominio.excecoes import ( # exceções personalizadas
-    DadosClienteInvalidosError,
-    PagamentoInvalidoError,
-    SenhaIncorretaError,
-    SmartGasError,
-)
+from src.dominio.excecoes import (DadosClienteInvalidosError, PagamentoInvalidoError, SenhaIncorretaError, SmartGasError)
 from src.dominio.pagamento import PagamentoFactory # padrão Factory
 from src.dominio.transacao import Transacao
 
