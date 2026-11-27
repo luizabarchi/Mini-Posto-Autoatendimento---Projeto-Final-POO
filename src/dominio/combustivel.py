@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from src.dominio.excecoes import PrecoInvalidoError # exeção
 
 class Combustivel(ABC):
     
@@ -16,8 +17,9 @@ class Combustivel(ABC):
     
     @preco_litro.setter
     def preco_litro(self, novo_preco: float) -> None:
-        if novo_preco > 0:
-            self.__preco_litro = novo_preco
+        if novo_preco <= 0:
+            raise PrecoInvalidoError("O preço por litro deve ser maior que zero.")
+        self.__preco_litro = novo_preco
             
     @abstractmethod
     def calcular_preco_final(self, litros: float) -> float:
